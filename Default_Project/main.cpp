@@ -20,10 +20,11 @@ map<string, GLuint> shaders;
 //스크린 사이즈 설정
 ScreenSize screenSize{ 1920, 1080 };
 
-//Mesh, Material 객체 캐시
+//Mesh, Material, Texture, Font 객체 캐시
 map<string, Mesh*> meshChache;
 map<string, Material*> materialChache;
 map<string, Texture*> textureChache;
+map<string, Font*> fontChache;
 
 int main(int argc, char** argv) {
 	//GLFW 초기화
@@ -82,8 +83,13 @@ int main(int argc, char** argv) {
 	make_fragmentShaders(fragmentShaders, "LocalPosColor_fragment.glsl");
 	make_shaderProgram("LocalPosColor", shaders, vertexShaders["LocalPosColor_vertex.glsl"], fragmentShaders["LocalPosColor_fragment.glsl"]);
 
-	//////////////////Mesh, Texture, Material 캐시 초기화//////////////////
+	make_vertexShaders(vertexShaders, "UI_vertex.glsl");
+	make_fragmentShaders(fragmentShaders, "UI_fragment.glsl");
+	make_shaderProgram("UI", shaders, vertexShaders["UI_vertex.glsl"], fragmentShaders["UI_fragment.glsl"]);
 
+	//////////////////Mesh, Texture, Material, Font 캐시 초기화//////////////////
+
+	//Mesh 데이터
 	meshChache["Cube"] = new Mesh("Default_Cube.obj");
 	meshChache["Pyramid"] = new Mesh("Default_Pyramid.obj");
 	meshChache["Sphere"] = new Mesh("Default_Sphere.obj");
@@ -91,11 +97,13 @@ int main(int argc, char** argv) {
 	meshChache["SpotLight"] = new Mesh("Default_SpotLight.obj");
 	meshChache["MeetMat"] = new Mesh("MeetMat.obj");
 
+	//Texture 데이터
 	textureChache["Color_Grid"] = new Texture("Color_Grid.png");
 	textureChache["MeetMat_Head"] = new Texture("MeetMat_Head_BaseColor.png");
 	textureChache["MeetMat_Body"] = new Texture("MeetMat_Body_BaseColor.png");
 	textureChache["MeetMat_Base"] = new Texture("MeetMat_Base_BaseColor.png");
 
+	//Material 데이터
 	Material* darkGreen = new Material(shaders["Standard"]);
 	darkGreen->SetVec4("tColor", vec4(0.29f, 0.31f, 0.29f, 1.0f));
 	Material* darkGray = new Material(shaders["Standard"]);
@@ -140,6 +148,9 @@ int main(int argc, char** argv) {
 	materialChache["MeetMat_Head"] = meetMat_Head; 
 	materialChache["MeetMat_Body"] = meetMat_Body;
 	materialChache["MeetMat_Base"] = meetMat_Base;
+
+	//Font 데이터(폰트 기본 크기는 48.0f로 설정)
+	fontChache["arial"] = new Font("arial.ttf", 48.0f);
 
 	//////////////////사용자 정의 초기화////////////////////
 
@@ -225,6 +236,14 @@ int main(int argc, char** argv) {
 			ctx.pendingCameras.clear();
 		}
 
+		//추가할 UI 컴포넌트가 있다면 uiComponents에 추가
+		if (!ctx.pendingUIComponents.empty()) {
+			for (auto& newUI : ctx.pendingUIComponents) {
+				ctx.uiComponents.push_back(newUI);
+			}
+			ctx.pendingUIComponents.clear();
+		}
+
 		//제거할 오브젝트가 있다면 Hierarchy에서 제거
 		if (!ctx.pendingDestroyObjects.empty()) {
 			for (auto& targetObj : ctx.pendingDestroyObjects) {
@@ -243,6 +262,14 @@ int main(int argc, char** argv) {
 						return cam->gameObject == targetObj;
 					}),
 					camlist.end());
+
+				//UIComponents에서도 제거
+				auto& uilist = ctx.uiComponents;
+				uilist.erase(remove_if(uilist.begin(), uilist.end(),
+					[targetObj](UIComponent* ui) {
+						return ui->gameObject == targetObj;
+					}),
+					uilist.end());
 
 				//부모 자식 관계 정리
 				Transform* targetTr = targetObj->GetComponent<Transform>();
@@ -375,6 +402,28 @@ void DrawScene(GLFWwindow* window)
 			if (obj->isValid) obj->Render(cam);
 		}
 	}
+
+	// 3D 카메라 루프가 모두 끝난 뒤 최상단 2D UI 렌더링
+	glViewport(0, 0, screenSize.width, screenSize.height);
+	glDisable(GL_DEPTH_TEST);
+	glDisable(GL_CULL_FACE);
+	glEnable(GL_BLEND);
+	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+
+	mat4 uiProj = ortho(0.0f, static_cast<float>(screenSize.width), 0.0f, static_cast<float>(screenSize.height));
+
+	stable_sort(ctx->uiComponents.begin(), ctx->uiComponents.end(),
+		[](UIComponent* a, UIComponent* b) { return a->layer < b->layer; });
+
+	for (UIComponent* ui : ctx->uiComponents) {
+		if (ui && ui->gameObject && ui->gameObject->isValid) {
+			ui->RenderUI(uiProj);
+		}
+	}
+
+	glDisable(GL_BLEND);
+	glEnable(GL_CULL_FACE);
+	glEnable(GL_DEPTH_TEST);
 
 	//버퍼 스왑
 	glfwSwapBuffers(window);
