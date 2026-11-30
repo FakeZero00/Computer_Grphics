@@ -97,6 +97,8 @@
     <None Include="Shader\Debug_vertex.glsl" />
     <None Include="Shader\LocalPosColor_fragment.glsl" />
     <None Include="Shader\LocalPosColor_vertex.glsl" />
+    <None Include="Shader\ProceduralSkybox_fragment.glsl" />
+    <None Include="Shader\ProceduralSkybox_vertex.glsl" />
     <None Include="Shader\Spline_fragment.glsl" />
     <None Include="Shader\Spline_vertex.glsl" />
     <None Include="Shader\Standard_fragment.glsl" />

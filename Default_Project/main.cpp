@@ -83,6 +83,10 @@ int main(int argc, char** argv) {
 	make_fragmentShaders(fragmentShaders, "LocalPosColor_fragment.glsl");
 	make_shaderProgram("LocalPosColor", shaders, vertexShaders["LocalPosColor_vertex.glsl"], fragmentShaders["LocalPosColor_fragment.glsl"]);
 
+	make_vertexShaders(vertexShaders, "ProceduralSkybox_vertex.glsl");
+	make_fragmentShaders(fragmentShaders, "ProceduralSkybox_fragment.glsl");
+	make_shaderProgram("ProceduralSkybox", shaders, vertexShaders["ProceduralSkybox_vertex.glsl"], fragmentShaders["ProceduralSkybox_fragment.glsl"]);
+
 	make_vertexShaders(vertexShaders, "UI_vertex.glsl");
 	make_fragmentShaders(fragmentShaders, "UI_fragment.glsl");
 	make_shaderProgram("UI", shaders, vertexShaders["UI_vertex.glsl"], fragmentShaders["UI_fragment.glsl"]);
@@ -105,6 +109,16 @@ int main(int argc, char** argv) {
 	textureChache["MeetMat_Base"] = new Texture("MeetMat_Base_BaseColor.png");
 
 	//Material 데이터
+	Material* defaultSkybox = new Material(shaders["ProceduralSkybox"]);
+	defaultSkybox->SetVec3("sunDir", vec3(-0.4f, -0.6f, -0.5f));
+	defaultSkybox->SetVec3("sunColor", vec3(1.0f, 0.95f, 0.85f));
+	defaultSkybox->SetVec3("skyTint", vec3(0.5f, 0.5f, 0.5f));
+	defaultSkybox->SetVec3("groundColor", vec3(0.37f, 0.35f, 0.34f));
+	defaultSkybox->SetFloat("atmosphereThickness", 1.0f);
+	defaultSkybox->SetFloat("exposure", 1.3f);
+	defaultSkybox->SetFloat("sunSize", 0.04f);
+	defaultSkybox->SetFloat("sunConvergence", 5.0f);
+
 	Material* darkGreen = new Material(shaders["Standard"]);
 	darkGreen->SetVec4("tColor", vec4(0.29f, 0.31f, 0.29f, 1.0f));
 	Material* darkGray = new Material(shaders["Standard"]);
@@ -136,6 +150,7 @@ int main(int argc, char** argv) {
 	meetMat_Base->SetTexture("mainTex", textureChache["MeetMat_Base"]);
 	meetMat_Base->SetVec4("tColor", vec4(1.0f, 1.0f, 1.0f, 0.5f));
 
+	materialChache["DefaultSkybox"] = defaultSkybox;
 	materialChache["LocalPosColor"] = new Material(shaders["LocalPosColor"]);
 	materialChache["DarkGreen"] = darkGreen;
 	materialChache["DarkGray"] = darkGray;
@@ -171,7 +186,8 @@ int main(int argc, char** argv) {
 	//컨텍스트 변수 생성, 윈도우 객체에 연결
 	AppContext ctx;
 	glfwSetWindowUserPointer(window, &ctx);
-	ctx.bgColor = { 0.2f, 0.2f, 0.2f, 1.0f }; //배경색 설정
+	ctx.bgColor = vec4(0.2f, 0.2f, 0.2f, 1.0f);	//배경색 초기화
+	ctx.skybox = materialChache["DefaultSkybox"];	//스카이박스 초기화
 
 	ColliderManager colliderManager(ctx);
 
@@ -417,6 +433,63 @@ void DrawScene(GLFWwindow* window)
 		if (clearFlags != 0) glClear(clearFlags);
 
 		glDisable(GL_SCISSOR_TEST);
+
+		// Pass 0: ctx에 스카이박스 마테리얼이 등록되어 있으면 가장 먼저 배경으로 렌더링
+		if (ctx->skybox != nullptr && cam->clearColorBuffer && !cam->isOrthographic) {
+			static GLuint skyVAO = 0, skyVBO = 0;
+			if (skyVAO == 0) {
+				const float skyVertices[] = {
+					-1.0f,  1.0f, -1.0f, -1.0f, -1.0f, -1.0f,  1.0f, -1.0f, -1.0f,
+					 1.0f, -1.0f, -1.0f,  1.0f,  1.0f, -1.0f, -1.0f,  1.0f, -1.0f,
+					-1.0f, -1.0f,  1.0f, -1.0f, -1.0f, -1.0f, -1.0f,  1.0f, -1.0f,
+					-1.0f,  1.0f, -1.0f, -1.0f,  1.0f,  1.0f, -1.0f, -1.0f,  1.0f,
+					 1.0f, -1.0f, -1.0f,  1.0f, -1.0f,  1.0f,  1.0f,  1.0f,  1.0f,
+					 1.0f,  1.0f,  1.0f,  1.0f,  1.0f, -1.0f,  1.0f, -1.0f, -1.0f,
+					-1.0f, -1.0f,  1.0f, -1.0f,  1.0f,  1.0f,  1.0f,  1.0f,  1.0f,
+					 1.0f,  1.0f,  1.0f,  1.0f, -1.0f,  1.0f, -1.0f, -1.0f,  1.0f,
+					-1.0f,  1.0f, -1.0f,  1.0f,  1.0f, -1.0f,  1.0f,  1.0f,  1.0f,
+					 1.0f,  1.0f,  1.0f, -1.0f,  1.0f,  1.0f, -1.0f,  1.0f, -1.0f,
+					-1.0f, -1.0f, -1.0f, -1.0f, -1.0f,  1.0f,  1.0f, -1.0f, -1.0f,
+					 1.0f, -1.0f, -1.0f, -1.0f, -1.0f,  1.0f,  1.0f, -1.0f,  1.0f
+				};
+				glGenVertexArrays(1, &skyVAO);
+				glGenBuffers(1, &skyVBO);
+				glBindVertexArray(skyVAO);
+				glBindBuffer(GL_ARRAY_BUFFER, skyVBO);
+				glBufferData(GL_ARRAY_BUFFER, sizeof(skyVertices), skyVertices, GL_STATIC_DRAW);
+				glEnableVertexAttribArray(0);
+				glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void*)0);
+				glBindVertexArray(0);
+			}
+
+			glDepthMask(GL_FALSE);
+			glDepthFunc(GL_LEQUAL);
+			glDisable(GL_CULL_FACE);
+
+			// 마테리얼에 저장된 셰이더 프로그램 바인딩 및 모든 유니폼(sunDir, skyTint 등) 자동 전송
+			ctx->skybox->Use();
+
+			static GLuint cachedSkyProgram = 0;
+			static GLint skyViewLoc = -1;
+			static GLint skyProjLoc = -1;
+			GLuint skyProg = ctx->skybox->shaderProgram;
+			if (cachedSkyProgram != skyProg) {
+				cachedSkyProgram = skyProg;
+				skyViewLoc = glGetUniformLocation(skyProg, "view");
+				skyProjLoc = glGetUniformLocation(skyProg, "proj");
+			}
+
+			if (skyViewLoc != -1) glUniformMatrix4fv(skyViewLoc, 1, GL_FALSE, value_ptr(cam->GetViewMatrix()));
+			if (skyProjLoc != -1) glUniformMatrix4fv(skyProjLoc, 1, GL_FALSE, value_ptr(cam->GetProjectionMatrix()));
+
+			glBindVertexArray(skyVAO);
+			glDrawArrays(GL_TRIANGLES, 0, 36);
+			glBindVertexArray(0);
+
+			glEnable(GL_CULL_FACE);
+			glDepthFunc(GL_LESS);
+			glDepthMask(GL_TRUE);
+		}
 
 		// Pass A: 불투명 오브젝트/서브메시 렌더링
 		glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);

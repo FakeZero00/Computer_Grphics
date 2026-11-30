@@ -298,5 +298,11 @@
     <None Include="Shader\UI_fragment.glsl">
       <Filter>Shader</Filter>
     </None>
+    <None Include="Shader\ProceduralSkybox_vertex.glsl">
+      <Filter>Shader</Filter>
+    </None>
+    <None Include="Shader\ProceduralSkybox_fragment.glsl">
+      <Filter>Shader</Filter>
+    </None>
   </ItemGroup>
 </Project>

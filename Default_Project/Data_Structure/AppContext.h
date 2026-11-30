@@ -10,9 +10,11 @@ using namespace glm;
 
 class Object;
 class Camera;
+class Material;
 
 struct AppContext {
-	vec4 bgColor = { 0.0f, 0.0f, 0.0f, 0.0f };				//배경색 초기화
+	Material* skybox;										//스카이 박스 마테리얼
+	vec4 bgColor = { 0.0f, 0.0f, 0.0f, 0.0f };				//배경색
 	double time = 0.0;
 	double deltaTime = 0.0;
 	InputManager inputManager;								//입력 관리 객체
