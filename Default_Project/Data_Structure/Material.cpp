@@ -1,34 +1,46 @@
 #include "Material.h"
 
+GLuint Material::defaultWhiteTex = 0;
+
+GLuint Material::GetDefaultWhiteTexture() {
+	if (defaultWhiteTex != 0) return defaultWhiteTex;
+
+	unsigned char white[4] = { 255, 255, 255, 255 };
+	glGenTextures(1, &defaultWhiteTex);
+	glBindTexture(GL_TEXTURE_2D, defaultWhiteTex);
+	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, white);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+	glBindTexture(GL_TEXTURE_2D, 0);
+
+	return defaultWhiteTex;
+}
+
 void Material::Use() {
 	glUseProgram(shaderProgram);
 
 	for (const auto& pair : boolUniforms) {
 		if (pair.second.loc != -1) glUniform1i(pair.second.loc, pair.second.value);
 	}
-
 	for (const auto& pair : intUniforms) {
 		if (pair.second.loc != -1) glUniform1i(pair.second.loc, pair.second.value);
 	}
-
 	for (const auto& pair : floatUniforms) {
 		if (pair.second.loc != -1) glUniform1f(pair.second.loc, pair.second.value);
 	}
-
 	for (const auto& pair : vec2Uniforms) {
 		if (pair.second.loc != -1) glUniform2f(pair.second.loc, pair.second.value.x, pair.second.value.y);
 	}
-
 	for (const auto& pair : vec3Uniforms) {
 		if (pair.second.loc != -1) glUniform3f(pair.second.loc, pair.second.value.x, pair.second.value.y, pair.second.value.z);
 	}
-
 	for (const auto& pair : vec4Uniforms) {
 		if (pair.second.loc != -1) glUniform4f(pair.second.loc, pair.second.value.x, pair.second.value.y, pair.second.value.z, pair.second.value.w);
 	}
 
 	GLuint texUnit = 0;
 	bool hasValidTexture = false;
+	bool hasAlphaMask = false;
 
 	for (const auto& pair : textureUniforms) {
 		if (pair.second.value == nullptr || pair.second.loc == -1) continue;
@@ -36,11 +48,24 @@ void Material::Use() {
 		pair.second.value->Bind(texUnit);
 		glUniform1i(pair.second.loc, texUnit);
 		texUnit++;
-		hasValidTexture = true;
+
+		if (pair.first == "alphaMask") hasAlphaMask = true;
+		else hasValidTexture = true;
+	}
+
+	// alphaMask가 없는 마테리얼은 1x1 흰색 텍스처로 덮어써 이전 서브메시의 마스크 잔류 방지
+	if (!hasAlphaMask && alphaMaskLoc != -1) {
+		glActiveTexture(GL_TEXTURE0 + texUnit);
+		glBindTexture(GL_TEXTURE_2D, GetDefaultWhiteTexture());
+		glUniform1i(alphaMaskLoc, texUnit);
+		texUnit++;
 	}
 
 	if (useTextureLoc != -1) {
 		glUniform1i(useTextureLoc, hasValidTexture ? 1 : 0);
+	}
+	if (useAlphaMaskLoc != -1) {
+		glUniform1i(useAlphaMaskLoc, hasAlphaMask ? 1 : 0);
 	}
 }
 
@@ -75,6 +100,9 @@ void Material::SetVec3(const string& name, const vec3& value) {
 }
 
 void Material::SetVec4(const string& name, const vec4& value) {
+	if (name == "tColor") {
+		isTransparent = (value.a < 1.0f);
+	}
 	auto it = vec4Uniforms.find(name);
 	if (it != vec4Uniforms.end()) it->second.value = value;
 	else vec4Uniforms[name] = { glGetUniformLocation(shaderProgram, name.c_str()), value };
@@ -83,8 +111,11 @@ void Material::SetVec4(const string& name, const vec4& value) {
 void Material::SetTexture(const string& name, Texture* texture) {
 	if (texture == nullptr) {
 		textureUniforms.erase(name);
+		isTransparent = false;
 		return;
 	}
+	if (name == "alphaMask") isTransparent = true;
+
 	auto it = textureUniforms.find(name);
 	if (it != textureUniforms.end()) it->second.value = texture;
 	else textureUniforms[name] = { glGetUniformLocation(shaderProgram, name.c_str()), texture };

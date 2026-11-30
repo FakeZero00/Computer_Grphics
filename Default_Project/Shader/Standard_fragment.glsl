@@ -4,11 +4,13 @@ in vec3 FragPos;
 in vec3 Normal;
 in vec2 TexCoord;
 
-uniform vec4 tColor;				
+uniform vec4 tColor;
 uniform vec3 viewPos;
 
 uniform sampler2D mainTex;
+uniform sampler2D alphaMask;
 uniform bool useTexture;
+uniform bool useAlphaMask;
 
 //다중 광원을 받기 위한 구조체 정의
 struct Light {
@@ -35,6 +37,12 @@ void main()
 	if (useTexture) {
 		baseColor *= texture(mainTex, TexCoord);
 	}
+	if (useAlphaMask) {
+		baseColor.a *= texture(alphaMask, TexCoord).r; // 알파 마스크 적용
+	}
+
+	// 완전히 투명한 픽셀은 깊이를 기록하지 않고 즉시 폐기 (조명 연산도 생략)
+	if (baseColor.a < 0.01) discard;
 
 	vec3 norm = length(Normal) > 0.0 ? normalize(Normal) : vec3(0.0, 1.0, 0.0);
 	vec3 viewDir = normalize(viewPos - FragPos);
@@ -77,7 +85,6 @@ void main()
 
 			// 스팟 원뿔 각도 (Spotlight CutOff)
 			if (lights[i].type == 2) {
-				// 💡 핵심: 스팟 라이트일 때만 direction 벡터를 반대로(-lights[i].direction) 뒤집어 내적합니다.
 				float theta = dot(lightDirNormalized, normalize(-lights[i].direction));
 				float epsilon = lights[i].cutOff - lights[i].outerCutOff;
 				spotIntensity = clamp((theta - lights[i].outerCutOff) / epsilon, 0.0, 1.0);

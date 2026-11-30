@@ -70,6 +70,20 @@ MeshRenderer3D::MeshRenderer3D(Mesh* mesh, Material* material) : mesh(mesh) {
 MeshRenderer3D::MeshRenderer3D(Mesh* mesh, const vector<Material*>& materials)
 	: mesh(mesh), materials(materials) {}
 
+bool MeshRenderer3D::HasTransparentMaterial() const {
+	for (const Material* mat : materials) {
+		if (mat && mat->isTransparent) return true;
+	}
+	return false;
+}
+
+bool MeshRenderer3D::HasOpaqueMaterial() const {
+	for (const Material* mat : materials) {
+		if (mat && !mat->isTransparent) return true;
+	}
+	return false;
+}
+
 void MeshRenderer3D::Render(Camera* activeCamera) {
 	if (mesh == nullptr || materials.empty()) return;
 
@@ -87,6 +101,10 @@ void MeshRenderer3D::Render(Camera* activeCamera) {
 
 		Material* material = (i < materials.size()) ? materials[i] : materials.back();
 		if (material == nullptr) continue;
+
+		// 패스 필터링: 불투명 패스(1)에서는 반투명 서브메시 생략, 반투명 패스(2)에서는 불투명 서브메시 생략
+		if (renderPassFilter == 1 && material->isTransparent) continue;
+		if (renderPassFilter == 2 && !material->isTransparent) continue;
 
 		material->Use();
 		glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, subMesh.EBO);

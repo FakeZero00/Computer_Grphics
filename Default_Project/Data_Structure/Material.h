@@ -16,11 +16,15 @@ private:
 	};
 
 	GLint useTextureLoc = -1;
+	GLint alphaMaskLoc = -1;
+	GLint useAlphaMaskLoc = -1;
+
+	static GLuint defaultWhiteTex;
+	static GLuint GetDefaultWhiteTexture();
 
 public:
 	GLuint shaderProgram;
 
-	// 타입별 Uniform 변수 + 캐싱된 location 저장
 	unordered_map<string, UniformEntry<bool>> boolUniforms;
 	unordered_map<string, UniformEntry<int>> intUniforms;
 	unordered_map<string, UniformEntry<float>> floatUniforms;
@@ -29,11 +33,13 @@ public:
 	unordered_map<string, UniformEntry<vec4>> vec4Uniforms;
 	unordered_map<string, UniformEntry<Texture*>> textureUniforms;
 
-	// Pass 제어 변수
 	bool isOutline = false;
+	bool isTransparent = false;
 
 	Material(GLuint programID) : shaderProgram(programID) {
 		useTextureLoc = glGetUniformLocation(shaderProgram, "useTexture");
+		alphaMaskLoc = glGetUniformLocation(shaderProgram, "alphaMask");
+		useAlphaMaskLoc = glGetUniformLocation(shaderProgram, "useAlphaMask");
 		SetVec4("tColor", vec4(1.0f, 1.0f, 1.0f, 1.0f));
 	}
 

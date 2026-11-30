@@ -100,6 +100,7 @@ int main(int argc, char** argv) {
 	//Texture 데이터
 	textureChache["Color_Grid"] = new Texture("Color_Grid.png");
 	textureChache["MeetMat_Head"] = new Texture("MeetMat_Head_BaseColor.png");
+	textureChache["MeetMat_Head_Opacity"] = new Texture("MeetMat_Head_Opacity.png");
 	textureChache["MeetMat_Body"] = new Texture("MeetMat_Body_BaseColor.png");
 	textureChache["MeetMat_Base"] = new Texture("MeetMat_Base_BaseColor.png");
 
@@ -128,10 +129,12 @@ int main(int argc, char** argv) {
 	colorGrid->SetTexture("mainTex", textureChache["Color_Grid"]);
 	Material* meetMat_Head = new Material(shaders["Standard"]);
 	meetMat_Head->SetTexture("mainTex", textureChache["MeetMat_Head"]);
+	meetMat_Head->SetTexture("alphaMask", textureChache["MeetMat_Head_Opacity"]);
 	Material* meetMat_Body = new Material(shaders["Standard"]);
 	meetMat_Body->SetTexture("mainTex", textureChache["MeetMat_Body"]);
 	Material* meetMat_Base = new Material(shaders["Standard"]);
 	meetMat_Base->SetTexture("mainTex", textureChache["MeetMat_Base"]);
+	meetMat_Base->SetVec4("tColor", vec4(1.0f, 1.0f, 1.0f, 0.5f));
 
 	materialChache["LocalPosColor"] = new Material(shaders["LocalPosColor"]);
 	materialChache["DarkGreen"] = darkGreen;
@@ -350,6 +353,24 @@ void DrawScene(GLFWwindow* window)
 	/*glClearColor(ctx->bgColor.r, ctx->bgColor.g, ctx->bgColor.b, ctx->bgColor.a);
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);*/
 
+	// 1. 불투명 / 반투명 렌더링 큐 분리 (서브메시 혼합 오브젝트 지원)
+	vector<Object*> opaqueQueue;
+	vector<Object*> transparentQueue;
+	opaqueQueue.reserve(ctx->Hierarchy.size());
+
+	for (auto& obj : ctx->Hierarchy) {
+		if (!obj->isValid) continue;
+
+		MeshRenderer3D* mr = obj->GetComponent<MeshRenderer3D>();
+		if (mr) {
+			if (mr->HasOpaqueMaterial()) opaqueQueue.push_back(obj.get());
+			if (mr->HasTransparentMaterial()) transparentQueue.push_back(obj.get());
+		}
+		else {
+			opaqueQueue.push_back(obj.get());
+		}
+	}
+
 	//활성화 되어 있는 카메라 추출
 	vector<Camera*> activeCameras;
 	for (Camera* cam : ctx->cameras) {
@@ -369,7 +390,7 @@ void DrawScene(GLFWwindow* window)
 		return a->priority < b->priority;
 	});
 
-	//각 카메라 시점별 렌더링
+	// 각 카메라 시점별 렌더링
 	for (Camera* cam : activeCameras) {
 		int vpX = static_cast<GLint>(cam->viewportRect.x * screenSize.width);
 		int vpY = static_cast<GLint>(cam->viewportRect.y * screenSize.height);
@@ -397,9 +418,67 @@ void DrawScene(GLFWwindow* window)
 
 		glDisable(GL_SCISSOR_TEST);
 
-		// 현재 그리려는 카메라 객체를 전달하여 렌더링
-		for (auto& obj : ctx->Hierarchy) {
-			if (obj->isValid) obj->Render(cam);
+		// Pass A: 불투명 오브젝트/서브메시 렌더링
+		glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+		glDisable(GL_BLEND);
+		glDepthMask(GL_TRUE);
+
+		for (Object* obj : opaqueQueue) {
+			if (!obj->isValid) continue;
+			MeshRenderer3D* mr = obj->GetComponent<MeshRenderer3D>();
+			if (mr) mr->renderPassFilter = 1;
+			obj->Render(cam);
+			if (mr) mr->renderPassFilter = 0;
+		}
+
+		// Pass B: 반투명 서브메시/오브젝트 렌더링
+		if (!transparentQueue.empty()) {
+			Transform* camTr = cam->gameObject->GetComponent<Transform>();
+			if (camTr) {
+				vec3 camPos = camTr->worldPosition;
+				sort(transparentQueue.begin(), transparentQueue.end(),
+					[&camPos](Object* a, Object* b) {
+						Transform* trA = a->GetComponent<Transform>();
+						Transform* trB = b->GetComponent<Transform>();
+						if (!trA || !trB) return false;
+						vec3 diffA = trA->worldPosition - camPos;
+						vec3 diffB = trB->worldPosition - camPos;
+						return dot(diffA, diffA) > dot(diffB, diffB);
+					});
+			}
+
+			// 1단계 (Depth Pre-Pass): 색상 출력은 끄고 가장 앞쪽 표면의 깊이만 Z-Buffer에 기록
+			glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+			glDepthMask(GL_TRUE);
+			glDisable(GL_BLEND);
+
+			for (Object* obj : transparentQueue) {
+				if (!obj->isValid) continue;
+				MeshRenderer3D* mr = obj->GetComponent<MeshRenderer3D>();
+				if (mr) mr->renderPassFilter = 2;
+				obj->Render(cam);
+				if (mr) mr->renderPassFilter = 0;
+			}
+
+			// 2단계 (Color Pass): 1단계에서 기록된 최전면 깊이와 일치하는 픽셀만 알파 블렌딩
+			glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+			glDepthFunc(GL_LEQUAL);
+			glDepthMask(GL_FALSE);
+			glEnable(GL_BLEND);
+			glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+
+			for (Object* obj : transparentQueue) {
+				if (!obj->isValid) continue;
+				MeshRenderer3D* mr = obj->GetComponent<MeshRenderer3D>();
+				if (mr) mr->renderPassFilter = 2;
+				obj->Render(cam);
+				if (mr) mr->renderPassFilter = 0;
+			}
+
+			// 다음 카메라 및 다음 프레임을 위해 상태 복구
+			glDepthFunc(GL_LESS);
+			glDepthMask(GL_TRUE);
+			glDisable(GL_BLEND);
 		}
 	}
 
