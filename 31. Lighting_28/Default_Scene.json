@@ -109,7 +109,23 @@
         "position": [ 0.0, 0.0, 0.0 ],
         "rotation": [ 0.0, 0.0, 0.0 ],
         "scale": [ 1.0, 1.0, 1.0 ]
-      }
+      },
+      "components": [
+        {
+          "type": "TankController",
+          "properties": {
+            "BottomTr_L": "Bottom_Body.L",
+            "BottomTr_R": "Bottom_Body.R",
+			"MiddleTr": "Middle_Body",
+			"TopTr_L": "Top_Body.L",
+			"TopTr_R": "Top_Body.R",
+			"BarrelTr_L": "Barrel.L",
+			"BarrelTr_R": "Barrel.R",
+			"FlagTr_L": "Flag.L",
+			"FlagTr_R": "Flag.R"
+          }
+        }
+      ]
     },
 	{
 	  "isValid": true,
