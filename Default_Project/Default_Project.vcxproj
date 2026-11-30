@@ -93,6 +93,8 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="Default_Scene.json" />
+    <None Include="Shader\CubemapSkybox_fragment.glsl" />
+    <None Include="Shader\CubemapSkybox_vertex.glsl" />
     <None Include="Shader\Debug_fragment.glsl" />
     <None Include="Shader\Debug_vertex.glsl" />
     <None Include="Shader\LocalPosColor_fragment.glsl" />

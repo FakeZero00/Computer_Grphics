@@ -65,6 +65,9 @@ int main(int argc, char** argv) {
 	//glCullFace(GL_BACK);
 	//glFrontFace(GL_CW);
 
+	// 큐브맵 모서리 이음새 보간 활성화
+	glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);
+
 	//////////////////////셰이더 초기화/////////////////////
 
 	make_vertexShaders(vertexShaders, "Debug_vertex.glsl");
@@ -87,6 +90,10 @@ int main(int argc, char** argv) {
 	make_fragmentShaders(fragmentShaders, "ProceduralSkybox_fragment.glsl");
 	make_shaderProgram("ProceduralSkybox", shaders, vertexShaders["ProceduralSkybox_vertex.glsl"], fragmentShaders["ProceduralSkybox_fragment.glsl"]);
 
+	make_vertexShaders(vertexShaders, "CubemapSkybox_vertex.glsl");
+	make_fragmentShaders(fragmentShaders, "CubemapSkybox_fragment.glsl");
+	make_shaderProgram("CubemapSkybox", shaders, vertexShaders["CubemapSkybox_vertex.glsl"], fragmentShaders["CubemapSkybox_fragment.glsl"]);
+
 	make_vertexShaders(vertexShaders, "UI_vertex.glsl");
 	make_fragmentShaders(fragmentShaders, "UI_fragment.glsl");
 	make_shaderProgram("UI", shaders, vertexShaders["UI_vertex.glsl"], fragmentShaders["UI_fragment.glsl"]);
@@ -107,6 +114,7 @@ int main(int argc, char** argv) {
 	textureChache["MeetMat_Head_Opacity"] = new Texture("MeetMat_Head_Opacity.png");
 	textureChache["MeetMat_Body"] = new Texture("MeetMat_Body_BaseColor.png");
 	textureChache["MeetMat_Base"] = new Texture("MeetMat_Base_BaseColor.png");
+	textureChache["Sky_HDRI_Image"] = Texture::CreateCubemapFromEquirectangular("DaySkyHDRI069B_2K_TONEMAPPED.jpg", 512);
 
 	//Material 데이터
 	Material* defaultSkybox = new Material(shaders["ProceduralSkybox"]);
@@ -118,6 +126,10 @@ int main(int argc, char** argv) {
 	defaultSkybox->SetFloat("exposure", 1.3f);
 	defaultSkybox->SetFloat("sunSize", 0.04f);
 	defaultSkybox->SetFloat("sunConvergence", 5.0f);
+
+	Material* skyboxMat = new Material(shaders["CubemapSkybox"]);
+	skyboxMat->SetTexture("skybox", textureChache["Sky_HDRI_Image"]);
+	skyboxMat->SetFloat("exposure", 1.0f);
 
 	Material* darkGreen = new Material(shaders["Standard"]);
 	darkGreen->SetVec4("tColor", vec4(0.29f, 0.31f, 0.29f, 1.0f));
@@ -151,6 +163,7 @@ int main(int argc, char** argv) {
 	meetMat_Base->SetVec4("tColor", vec4(1.0f, 1.0f, 1.0f, 0.5f));
 
 	materialChache["DefaultSkybox"] = defaultSkybox;
+	materialChache["CubemapSkybox"] = skyboxMat;
 	materialChache["LocalPosColor"] = new Material(shaders["LocalPosColor"]);
 	materialChache["DarkGreen"] = darkGreen;
 	materialChache["DarkGray"] = darkGray;
@@ -187,7 +200,8 @@ int main(int argc, char** argv) {
 	AppContext ctx;
 	glfwSetWindowUserPointer(window, &ctx);
 	ctx.bgColor = vec4(0.2f, 0.2f, 0.2f, 1.0f);	//배경색 초기화
-	ctx.skybox = materialChache["DefaultSkybox"];	//스카이박스 초기화
+	//ctx.skybox = materialChache["DefaultSkybox"];	//스카이박스 초기화
+	ctx.skybox = materialChache["CubemapSkybox"];	//스카이박스 초기화
 
 	ColliderManager colliderManager(ctx);
 
