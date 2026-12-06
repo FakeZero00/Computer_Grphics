@@ -106,15 +106,12 @@ int main(int argc, char** argv) {
 	meshChache["Sphere"] = new Mesh("Default_Sphere.obj");
 	meshChache["Torus"] = new Mesh("Default_Torus.obj");
 	meshChache["SpotLight"] = new Mesh("Default_SpotLight.obj");
-	meshChache["MeetMat"] = new Mesh("MeetMat.obj");
 
 	//Texture 데이터
 	textureChache["Color_Grid"] = new Texture("Color_Grid.png");
-	textureChache["MeetMat_Head"] = new Texture("MeetMat_Head_BaseColor.png");
-	textureChache["MeetMat_Head_Opacity"] = new Texture("MeetMat_Head_Opacity.png");
-	textureChache["MeetMat_Body"] = new Texture("MeetMat_Body_BaseColor.png");
-	textureChache["MeetMat_Base"] = new Texture("MeetMat_Base_BaseColor.png");
 	textureChache["Sky_HDRI_Image"] = Texture::CreateCubemapFromEquirectangular("DaySkyHDRI069B_2K_TONEMAPPED.jpg", 512);
+	textureChache["Cube_Texture"] = new Texture("Cube_Texture.png");
+	textureChache["Pyramid_Texture"] = new Texture("Pyramid_Texture.png");
 
 	//Material 데이터
 	Material* defaultSkybox = new Material(shaders["ProceduralSkybox"]);
@@ -151,16 +148,10 @@ int main(int argc, char** argv) {
 	orange->SetVec4("tColor", vec4(1.0f, 0.5f, 0.0f, 1.0f));
 	Material* purple = new Material(shaders["Standard"]);
 	purple->SetVec4("tColor", vec4(0.5f, 0.0f, 1.0f, 1.0f));
-	Material* colorGrid = new Material(shaders["Standard"]);
-	colorGrid->SetTexture("mainTex", textureChache["Color_Grid"]);
-	Material* meetMat_Head = new Material(shaders["Standard"]);
-	meetMat_Head->SetTexture("mainTex", textureChache["MeetMat_Head"]);
-	meetMat_Head->SetTexture("alphaMask", textureChache["MeetMat_Head_Opacity"]);
-	Material* meetMat_Body = new Material(shaders["Standard"]);
-	meetMat_Body->SetTexture("mainTex", textureChache["MeetMat_Body"]);
-	Material* meetMat_Base = new Material(shaders["Standard"]);
-	meetMat_Base->SetTexture("mainTex", textureChache["MeetMat_Base"]);
-	meetMat_Base->SetVec4("tColor", vec4(1.0f, 1.0f, 1.0f, 0.5f));
+	Material* cubeMat = new Material(shaders["Standard"]);
+	cubeMat->SetTexture("mainTex", textureChache["Cube_Texture"]);
+	Material* pyramidMat = new Material(shaders["Standard"]);
+	pyramidMat->SetTexture("mainTex", textureChache["Pyramid_Texture"]);
 
 	materialChache["DefaultSkybox"] = defaultSkybox;
 	materialChache["CubemapSkybox"] = skyboxMat;
@@ -175,10 +166,8 @@ int main(int argc, char** argv) {
 	materialChache["Blue"] = blue;
 	materialChache["Orange"] = orange;
 	materialChache["Purple"] = purple;
-	materialChache["ColorGrid"] = colorGrid;
-	materialChache["MeetMat_Head"] = meetMat_Head; 
-	materialChache["MeetMat_Body"] = meetMat_Body;
-	materialChache["MeetMat_Base"] = meetMat_Base;
+	materialChache["CubeMaterial"] = cubeMat;
+	materialChache["PyramidMaterial"] = pyramidMat;
 
 	//Font 데이터(폰트 기본 크기는 48.0f로 설정)
 	fontChache["arial"] = new Font("arial.ttf", 48.0f);
@@ -200,8 +189,8 @@ int main(int argc, char** argv) {
 	AppContext ctx;
 	glfwSetWindowUserPointer(window, &ctx);
 	ctx.bgColor = vec4(0.2f, 0.2f, 0.2f, 1.0f);	//배경색 초기화
-	ctx.skybox = materialChache["DefaultSkybox"];	//스카이박스 초기화
-	//ctx.skybox = materialChache["CubemapSkybox"];	//스카이박스 초기화
+	//ctx.skybox = materialChache["DefaultSkybox"];	//스카이박스 초기화
+	ctx.skybox = materialChache["CubemapSkybox"];	//스카이박스 초기화
 
 	ColliderManager colliderManager(ctx);
 

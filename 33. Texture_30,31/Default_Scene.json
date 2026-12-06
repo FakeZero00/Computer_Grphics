@@ -26,29 +26,6 @@
     },
 	{
 	  "isValid": true,
-      "name": "MinimapCamera",
-      "parent": "",
-      "transform": {
-        "position": [ 0.0, 20.0, 0.0 ],
-        "rotation": [ 90.0, 0.0, 0.0 ],
-        "scale": [ 1.0, 1.0, 1.0 ]
-      },
-      "components": [
-        {
-          "type": "Camera",
-          "properties": {
-            "fov": 60.0,
-            "nearPlane": 0.1,
-            "farPlane": 1000.0,
-			"viewportRect": [0.75, 0.75, 0.23, 0.23],
-			"backgroundColor": [0.0, 0.0, 0.0, 1.0],
-			"priority": 1
-          }
-        }
-      ]
-    },
-	{
-	  "isValid": true,
       "name": "Directional Light",
       "parent": "",
       "transform": {
@@ -78,8 +55,27 @@
     },
 	{
 	  "isValid": true,
-      "name": "Test",
+      "name": "Manager",
       "parent": "",
+      "transform": {
+        "position": [ 0.0, 0.0, 0.0 ],
+        "rotation": [ 0.0, 0.0, 0.0 ],
+        "scale": [ 1.0, 1.0, 1.0 ]
+      },
+      "components": [
+        {
+          "type": "TestScript",
+          "properties": {
+            "cube": "Cube",
+            "pyramid": "Pyramid"
+          }
+        }
+      ]
+    },
+	{
+	  "isValid": true,
+      "name": "Cube",
+      "parent": "Manager",
       "transform": {
         "position": [ 0.0, 0.0, 0.0 ],
         "rotation": [ 0.0, 0.0, 0.0 ],
@@ -91,26 +87,18 @@
           "properties": {
             "mesh": "Cube",
             "materials":[
-				"Red"
+				"CubeMaterial"
 			]
           }
-        },
-		{
-          "type": "BoxCollider",
-		  "properties": {
-			  "center": [ 0.0, 0.0, 0.0 ],
-			  "size": [ 1.0, 1.0, 1.0 ],
-			  "isDebug": false
-		  }
         }
       ]
     },
 	{
-	  "isValid": true,
-      "name": "Test2",
-      "parent": "",
+	  "isValid": false,
+      "name": "Pyramid",
+      "parent": "Manager",
       "transform": {
-        "position": [ 0.0, 5.0, 0.0 ],
+        "position": [ 0.0, 0.0, 0.0 ],
         "rotation": [ 0.0, 0.0, 0.0 ],
         "scale": [ 1.0, 1.0, 1.0 ]
       },
@@ -118,146 +106,12 @@
         {
           "type": "MeshRenderer3D",
           "properties": {
-            "mesh": "Sphere",
+            "mesh": "Pyramid",
             "materials":[
-				"ColorGrid"
-			]
-          }
-        },
-		{
-          "type": "SphereCollider",
-		  "properties": {
-			  "center": [ 0.0, 0.0, 0.0 ],
-			  "radius": 1.0,
-			  "isDebug": false
-		  }
-        },
-		{
-          "type": "RigidBody"
-        },
-		{
-			"type": "TestScript",
-			"properties": {
-			  "testButton": "UIButton_Test",
-			  "testProgressBar": "UIProgressBar_Test"
-		  }
-		}
-      ]
-    },
-	{
-	  "isValid": true,
-      "name": "MeetMat",
-      "parent": "",
-      "transform": {
-        "position": [ 5.0, 0.0, 0.0 ],
-        "rotation": [ 0.0, 0.0, 0.0 ],
-        "scale": [ 0.4, 0.4, 0.4 ]
-      },
-      "components": [
-        {
-          "type": "MeshRenderer3D",
-          "properties": {
-            "mesh": "MeetMat",
-            "materials":[
-				"MeetMat_Head",
-				"MeetMat_Body",
-				"MeetMat_Base"
+				"PyramidMaterial"
 			]
           }
         }
-      ]
-    },
-	{
-	  "isValid": true,
-      "name": "UIImage_Test",
-      "parent": "",
-      "transform": {
-        "position": [ 0.0, 0.0, 0.0 ],
-        "rotation": [ 0.0, 0.0, 0.0 ],
-        "scale": [ 1.0, 1.0, 1.0 ]
-      },
-      "components": [
-        {
-          "type": "UIImage",
-          "properties": {
-            "texture": "Color_Grid",
-            "position": [10.0, 100.0],
-			"size": [512.0, 512.0],
-			"color": [1.0, 1.0, 1.0, 1.0],
-			"layer": 0
-          }
-        }
-      ]
-    },
-	{
-	  "isValid": true,
-      "name": "UIButton_Test",
-      "parent": "",
-      "transform": {
-        "position": [ 0.0, 0.0, 0.0 ],
-        "rotation": [ 0.0, 0.0, 0.0 ],
-        "scale": [ 1.0, 1.0, 1.0 ]
-      },
-      "components": [
-        {
-          "type": "UIButton",
-		  "properties": {
-			"position": [ 810.0, 200.0 ],
-			"size": [ 300.0, 80.0 ],
-			"normalColor": [ 1.0, 1.0, 1.0, 1.0 ],
-			"hoverColor": [ 0.8, 0.9, 1.0, 1.0 ],
-			"pressedColor": [ 0.5, 0.6, 0.8, 1.0 ],
-			"layer": 0
-          }
-        }
-      ]
-    },
-	{
-	  "isValid": true,
-      "name": "UIText_Test",
-      "parent": "",
-      "transform": {
-        "position": [ 0.0, 0.0, 0.0 ],
-        "rotation": [ 0.0, 0.0, 0.0 ],
-        "scale": [ 1.0, 1.0, 1.0 ]
-      },
-      "components": [
-        {
-          "type": "UIText",
-          "properties": {
-            "font": "arial",
-			"text": "Press!",
-			"fontSize": 70.0,
-			"alignment": "Center",
-			"position": [ 960.0, 220.0 ],
-			"color": [ 0.0, 0.0, 0.0, 1.0 ],
-			"layer": 0
-          }
-        }
-      ]
-    },
-	{
-	  "isValid": true,
-      "name": "UIProgressBar_Test",
-      "parent": "",
-      "transform": {
-        "position": [ 0.0, 0.0, 0.0 ],
-        "rotation": [ 0.0, 0.0, 0.0 ],
-        "scale": [ 1.0, 1.0, 1.0 ]
-      },
-      "components": [
-        {
-          "type": "UIProgressBar",
-		  "properties": {
-			"position": [ 100.0, 980.0 ],
-			"size": [ 400.0, 36.0 ],
-			"padding": [ 4.0, 4.0 ],
-			"backgroundColor": [ 0.1, 0.1, 0.1, 0.9 ],
-			"fillColor": [ 0.2, 0.85, 0.35, 1.0 ],
-			"progress": 1.0,
-			"layer": 0
-			}
-		}
       ]
     }
   ]

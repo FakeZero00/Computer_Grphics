@@ -1,28 +1,24 @@
 #pragma once
 #include "Component.h"
 #include "../AllComponent.h"
+#include "Object.h"
 
 class TestScript : public Component {
 private:
-	Transform* tr;
-	RigidBody* rb;
+	Transform* tf;
 
-	Object* testButtonObj = nullptr;
-	UIButton* testButton = nullptr;
+	Object* cube;
+	MeshRenderer3D* cubeMr;
+	Object* pyramid;
+	MeshRenderer3D* pyramidMr;
 
-	Object* testProgressBarObj = nullptr;
-	UIProgressBar* testProgressBar = nullptr;
+	InputManager* inputManager;
 
-	float max = 1.0f;
+	bool isTransparent = false;
 
 public:
 	void Start() override;
 	void Update(float deltaTime) override;
-
-	void OnTriggerStay(Object* other) override;
-
-	void Jump();
-	void ReduceProgress(float val);
 
 	static Component* CreateFromJson(Object* obj, const json& props, const map<string, Object*>& spawnedObjects);
 };

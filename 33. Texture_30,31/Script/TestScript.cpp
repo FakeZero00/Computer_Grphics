@@ -1,47 +1,69 @@
 #include "TestScript.h"
-#include "Object.h"
+#include "Material.h"
 
 void TestScript::Start() {
-	tr = gameObject->GetComponent<Transform>();
-	rb = gameObject->GetComponent<RigidBody>();
+	tf = gameObject->GetComponent<Transform>();
 
-	testButton = testButtonObj->GetComponent<UIButton>();
-	testButton->SetOnPress(this, &TestScript::ReduceProgress, 0.1f);
-	testButton->SetOnHold(this, &TestScript::Jump);
+	cubeMr = cube->GetComponent<MeshRenderer3D>();
+	pyramidMr = pyramid->GetComponent<MeshRenderer3D>();
 
-	testProgressBar = testProgressBarObj->GetComponent<UIProgressBar>();
+	inputManager = &gameObject->ctx.inputManager;
 }
 
 void TestScript::Update(float deltaTime) {
-	InputManager inputManager = gameObject->ctx.inputManager;
-
-	if (inputManager.GetKeyPressed(GLFW_KEY_R)) {
-		Jump();
+	if(inputManager->GetKeyDown(GLFW_KEY_C)) {
+		cube->SetisValid(true);
+		pyramid->SetisValid(false);
 	}
-	if (inputManager.GetKeyPressed(GLFW_KEY_UP)) {
-		tr->Translate(0.0f, 2.0f * deltaTime, 0.0f);
+	if (inputManager->GetKeyDown(GLFW_KEY_P)) {
+		cube->SetisValid(false);
+		pyramid->SetisValid(true);
 	}
 
-	testProgressBar->SetProgress(max);
-}
+	if (inputManager->GetKeyPressed(GLFW_KEY_LEFT_SHIFT) &&
+		inputManager->GetKeyPressed(GLFW_KEY_X)) {
+		tf->Rotate(90.0f * deltaTime, 0.0f, 0.0f);
+	}
+	else if (inputManager->GetKeyPressed(GLFW_KEY_X)) {
+		tf->Rotate(-90.0f * deltaTime, 0.0f, 0.0f);
+	}
 
-void TestScript::OnTriggerStay(Object* other) {
-	cout << "Trigger Entered with object: " << other->name << endl;
-}
+	if (inputManager->GetKeyPressed(GLFW_KEY_LEFT_SHIFT) &&
+		inputManager->GetKeyPressed(GLFW_KEY_Y)) {
+		tf->Rotate( 0.0f, 90.0f * deltaTime, 0.0f);
+	}
+	else if (inputManager->GetKeyPressed(GLFW_KEY_Y)) {
+		tf->Rotate( 0.0f, -90.0f * deltaTime, 0.0f);
+	}
 
-void TestScript::Jump() {
-	rb->AddForce(vec3(0.0f, 20.0f, 0.0f));
-}
+	if (inputManager->GetKeyDown(GLFW_KEY_B)) {
+		isTransparent = !isTransparent;
+		if (isTransparent) {
+			cubeMr->materials[0]->SetVec4("tColor", vec4(1.0f, 1.0f, 1.0f, 0.3f));
+			pyramidMr->materials[0]->SetVec4("tColor", vec4(1.0f, 1.0f, 1.0f, 0.3f));
+		}
+		else {
+			cubeMr->materials[0]->SetVec4("tColor", vec4(1.0f, 1.0f, 1.0f, 1.0f));
+			pyramidMr->materials[0]->SetVec4("tColor", vec4(1.0f, 1.0f, 1.0f, 1.0f));
+		}
+	}
 
-void TestScript::ReduceProgress(float val) {
-	max -= val;
+	if (inputManager->GetKeyDown(GLFW_KEY_S)) {
+		tf->SetLocalRotation(vec3(0.0f, 0.0f, 0.0f));
+
+		cubeMr->materials[0]->SetVec4("tColor", vec4(1.0f, 1.0f, 1.0f, 1.0f));
+		pyramidMr->materials[0]->SetVec4("tColor", vec4(1.0f, 1.0f, 1.0f, 1.0f));
+
+		cube->SetisValid(true);
+		pyramid->SetisValid(false);
+	}
 }
 
 Component* TestScript::CreateFromJson(Object* obj, const json& props, const map<string, Object*>& spawnedObjects) {
 	TestScript* testScript = obj->AddComponent<TestScript>();
 	
-	if (props.contains("testButton")) testScript->testButtonObj = spawnedObjects.at(props["testButton"]);
-	if (props.contains("testProgressBar")) testScript->testProgressBarObj = spawnedObjects.at(props["testProgressBar"]);
+	if (props.contains("cube")) testScript->cube = spawnedObjects.at(props["cube"]);
+	if (props.contains("pyramid")) testScript->pyramid = spawnedObjects.at(props["pyramid"]);
 
 	return testScript;
 }
