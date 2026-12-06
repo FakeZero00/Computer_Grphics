@@ -200,8 +200,8 @@ int main(int argc, char** argv) {
 	AppContext ctx;
 	glfwSetWindowUserPointer(window, &ctx);
 	ctx.bgColor = vec4(0.2f, 0.2f, 0.2f, 1.0f);	//배경색 초기화
-	//ctx.skybox = materialChache["DefaultSkybox"];	//스카이박스 초기화
-	ctx.skybox = materialChache["CubemapSkybox"];	//스카이박스 초기화
+	ctx.skybox = materialChache["DefaultSkybox"];	//스카이박스 초기화
+	//ctx.skybox = materialChache["CubemapSkybox"];	//스카이박스 초기화
 
 	ColliderManager colliderManager(ctx);
 

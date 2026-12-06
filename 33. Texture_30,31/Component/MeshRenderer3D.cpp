@@ -1,0 +1,247 @@
+#include "MeshRenderer3D.h"
+#include "Mesh.h"
+#include "Material.h"
+#include "Object.h"
+#include "Transform.h"
+#include "Camera.h"
+#include "Light.h"
+#include <unordered_map>
+#include <gl/glew.h>
+#include <gl/glm/gtc/type_ptr.hpp>
+using namespace std;
+using namespace glm;
+
+extern map<string, Mesh*> meshChache;
+extern map<string, Material*> materialChache;
+
+namespace {
+	struct LightUniformLocs {
+		GLint type = -1;
+		GLint color = -1;
+		GLint direction = -1;
+		GLint position = -1;
+		GLint radius = -1;
+		GLint cutOff = -1;
+		GLint outerCutOff = -1;
+	};
+
+	struct ShaderUniformCache {
+		GLint modelLoc = -1;
+		GLint colorLoc = -1;
+		GLint viewLoc = -1;
+		GLint projLoc = -1;
+		GLint viewPosLoc = -1;
+		GLint numLightsLoc = -1;
+		LightUniformLocs lights[10];
+	};
+
+	const ShaderUniformCache& GetShaderUniformCache(GLuint program) {
+		static unordered_map<GLuint, ShaderUniformCache> cache;
+		auto it = cache.find(program);
+		if (it != cache.end()) return it->second;
+
+		ShaderUniformCache entry;
+		entry.modelLoc = glGetUniformLocation(program, "model");
+		entry.colorLoc = glGetUniformLocation(program, "tColor");
+		entry.viewLoc = glGetUniformLocation(program, "view");
+		entry.projLoc = glGetUniformLocation(program, "proj");
+		entry.viewPosLoc = glGetUniformLocation(program, "viewPos");
+		entry.numLightsLoc = glGetUniformLocation(program, "numLights");
+
+		for (int l = 0; l < 10; ++l) {
+			string base = "lights[" + to_string(l) + "].";
+			entry.lights[l].type = glGetUniformLocation(program, (base + "type").c_str());
+			entry.lights[l].color = glGetUniformLocation(program, (base + "color").c_str());
+			entry.lights[l].direction = glGetUniformLocation(program, (base + "direction").c_str());
+			entry.lights[l].position = glGetUniformLocation(program, (base + "position").c_str());
+			entry.lights[l].radius = glGetUniformLocation(program, (base + "radius").c_str());
+			entry.lights[l].cutOff = glGetUniformLocation(program, (base + "cutOff").c_str());
+			entry.lights[l].outerCutOff = glGetUniformLocation(program, (base + "outerCutOff").c_str());
+		}
+
+		return cache.emplace(program, entry).first->second;
+	}
+}
+
+MeshRenderer3D::MeshRenderer3D(Mesh* mesh, Material* material) : mesh(mesh) {
+	this->materials.push_back(material);
+}
+
+MeshRenderer3D::MeshRenderer3D(Mesh* mesh, const vector<Material*>& materials)
+	: mesh(mesh), materials(materials) {}
+
+bool MeshRenderer3D::HasTransparentMaterial() const {
+	for (const Material* mat : materials) {
+		if (mat && mat->isTransparent) return true;
+	}
+	return false;
+}
+
+bool MeshRenderer3D::HasOpaqueMaterial() const {
+	for (const Material* mat : materials) {
+		if (mat && !mat->isTransparent) return true;
+	}
+	return false;
+}
+
+void MeshRenderer3D::Render(Camera* activeCamera) {
+	if (mesh == nullptr || materials.empty()) return;
+
+	Transform* transform = gameObject->GetComponent<Transform>();
+	const auto& lights = gameObject->ctx.lights;
+	int numLights = std::min(static_cast<int>(lights.size()), 10);
+
+	// VAO는 메쉬 단위로 1회만 바인딩
+	mesh->Bind();
+	GLuint lastShaderProgram = 0;
+
+	for (size_t i = 0; i < mesh->subMeshes.size(); ++i) {
+		const SubMesh& subMesh = mesh->subMeshes[i];
+		if (subMesh.indexCount <= 0) continue;
+
+		Material* material = (i < materials.size()) ? materials[i] : materials.back();
+		if (material == nullptr) continue;
+
+		// 패스 필터링: 불투명 패스(1)에서는 반투명 서브메시 생략, 반투명 패스(2)에서는 불투명 서브메시 생략
+		if (renderPassFilter == 1 && material->isTransparent) continue;
+		if (renderPassFilter == 2 && !material->isTransparent) continue;
+
+		material->Use();
+		glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, subMesh.EBO);
+
+		const ShaderUniformCache& uCache = GetShaderUniformCache(material->shaderProgram);
+
+		// 같은 셰이더를 쓰는 서브메쉬끼리는 카메라·광원 유니폼을 한 번만 전송
+		if (material->shaderProgram != lastShaderProgram) {
+			lastShaderProgram = material->shaderProgram;
+
+			if (activeCamera != nullptr) {
+				if (uCache.viewLoc != -1)
+					glUniformMatrix4fv(uCache.viewLoc, 1, GL_FALSE, value_ptr(activeCamera->GetViewMatrix()));
+				if (uCache.projLoc != -1)
+					glUniformMatrix4fv(uCache.projLoc, 1, GL_FALSE, value_ptr(activeCamera->GetProjectionMatrix()));
+
+				Transform* camTr = activeCamera->gameObject->GetComponent<Transform>();
+				if (uCache.viewPosLoc != -1 && camTr != nullptr)
+					glUniform3fv(uCache.viewPosLoc, 1, value_ptr(camTr->worldPosition));
+			}
+
+			if (uCache.numLightsLoc != -1)
+				glUniform1i(uCache.numLightsLoc, numLights);
+
+			for (int l = 0; l < numLights; ++l) {
+				Light* sceneLight = lights[l];
+				Transform* lightTr = sceneLight->gameObject->GetComponent<Transform>();
+				if (lightTr == nullptr) continue;
+
+				const LightUniformLocs& lLoc = uCache.lights[l];
+				int typeInt = static_cast<int>(sceneLight->lightType);
+				vec3 finalLightColor = vec3(sceneLight->lightColor) * sceneLight->intensity;
+				vec3 lightDir = normalize(vec3(lightTr->worldMatrix * vec4(0.0f, 0.0f, -1.0f, 0.0f)));
+
+				if (lLoc.type != -1) glUniform1i(lLoc.type, typeInt);
+				if (lLoc.color != -1) glUniform3fv(lLoc.color, 1, value_ptr(finalLightColor));
+				if (lLoc.direction != -1) glUniform3fv(lLoc.direction, 1, value_ptr(lightDir));
+
+				if (sceneLight->lightType == LightType::Spot || sceneLight->lightType == LightType::Point) {
+					vec3 lightPos = vec3(lightTr->worldMatrix[3]);
+					if (lLoc.position != -1) glUniform3fv(lLoc.position, 1, value_ptr(lightPos));
+					if (lLoc.radius != -1) glUniform1f(lLoc.radius, sceneLight->radius);
+
+					if (sceneLight->lightType == LightType::Spot) {
+						if (lLoc.cutOff != -1) glUniform1f(lLoc.cutOff, glm::cos(glm::radians(sceneLight->cutOff)));
+						if (lLoc.outerCutOff != -1) glUniform1f(lLoc.outerCutOff, glm::cos(glm::radians(sceneLight->outerCutOff)));
+					}
+				}
+			}
+		}
+
+		// Pass1 : 외곽선 렌더링 처리
+		if (material->isOutline) {
+			mat4 outlineMatrix = transform->worldMatrix;
+			outlineMatrix = glm::scale(outlineMatrix, vec3{ 1.5f });
+			if (uCache.modelLoc != -1) glUniformMatrix4fv(uCache.modelLoc, 1, GL_FALSE, value_ptr(outlineMatrix));
+			if (uCache.colorLoc != -1) glUniform4f(uCache.colorLoc, 0.0f, 0.0f, 0.0f, 1.0f);
+			glDrawElements(GL_TRIANGLES, subMesh.indexCount, GL_UNSIGNED_INT, 0);
+
+			vec4 originalColor = material->GetVec4("tColor");
+			if (uCache.colorLoc != -1) glUniform4f(uCache.colorLoc, originalColor.r, originalColor.g, originalColor.b, originalColor.a);
+		}
+
+		// Pass2 : 서브메쉬 데이터 그리기
+		if (uCache.modelLoc != -1) glUniformMatrix4fv(uCache.modelLoc, 1, GL_FALSE, value_ptr(transform->worldMatrix));
+		if (isValid) {
+			glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+			glDrawElements(GL_TRIANGLES, subMesh.indexCount, GL_UNSIGNED_INT, 0);
+		}
+		if (isWireframe) {
+			glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
+			glDrawElements(GL_TRIANGLES, subMesh.indexCount, GL_UNSIGNED_INT, 0);
+			glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+		}
+	}
+
+	glBindVertexArray(0);
+}
+
+Component* MeshRenderer3D::CreateFromJson(Object* obj, const json& props, const map<string, Object*>& spawnedObjects) {
+	if (props.contains("mesh") == false || props.contains("materials") == false) {
+		cout << obj->name << " 오브젝트의 MeshRenderer3D 컴포넌트에 mesh와 materials 속성이 필요합니다." << endl;
+		return nullptr;
+	}
+
+	vector<Material*> loadedMaterials;
+
+	for (const auto& matData : props["materials"]) {
+		string matKey = matData.is_string() ? matData.get<string>() : matData.value("name", "");
+		if (matKey.empty() || materialChache.find(matKey) == materialChache.end()) {
+			cout << obj->name << " 오브젝트의 Material을 찾을 수 없습니다: " << matKey << endl;
+			continue;
+		}
+
+		Material* material = materialChache[matKey];
+
+		if (matData.is_object()) {
+			if (matData.contains("boolUniforms")) {
+				for (auto& [key, val] : matData["boolUniforms"].items()) {
+					material->SetBool(key, val);
+				}
+			}
+			if (matData.contains("intUniforms")) {
+				for (auto& [key, val] : matData["intUniforms"].items()) {
+					material->SetInt(key, val);
+				}
+			}
+			if (matData.contains("floatUniforms")) {
+				for (auto& [key, val] : matData["floatUniforms"].items()) {
+					material->SetFloat(key, val);
+				}
+			}
+			if (matData.contains("vec2Uniforms")) {
+				for (auto& [key, val] : matData["vec2Uniforms"].items()) {
+					material->SetVec2(key, vec2(val[0], val[1]));
+				}
+			}
+			if (matData.contains("vec3Uniforms")) {
+				for (auto& [key, val] : matData["vec3Uniforms"].items()) {
+					material->SetVec3(key, vec3(val[0], val[1], val[2]));
+				}
+			}
+			if (matData.contains("vec4Uniforms")) {
+				for (auto& [key, val] : matData["vec4Uniforms"].items()) {
+					material->SetVec4(key, vec4(val[0], val[1], val[2], val[3]));
+				}
+			}
+		}
+
+		loadedMaterials.push_back(material);
+	}
+
+	MeshRenderer3D* meshRenderer = obj->AddComponent<MeshRenderer3D>(meshChache[props["mesh"]], loadedMaterials);
+
+	if (props.contains("isWireframe")) meshRenderer->isWireframe = props["isWireframe"];
+
+	return meshRenderer;
+}
+
+REGISTER_COMPONENT(MeshRenderer3D)
